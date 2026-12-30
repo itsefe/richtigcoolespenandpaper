@@ -27,11 +27,11 @@
     header {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
       padding: 12px 18px;
-      background: rgba(18, 20, 30, 0.9);
+      background: rgba(18, 20, 30, 0.92);
       border-bottom: 1px solid var(--gold-soft);
       position: sticky;
       top: 0;
@@ -45,7 +45,7 @@
       border: 1px solid var(--gold-soft);
       border-radius: 8px;
       padding: 7px 10px;
-      font-size: 14px;
+      font-size: 13px;
     }
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--gold); }
@@ -79,7 +79,7 @@
       gap: 14px;
       padding: 14px 18px 28px;
     }
-    @media (max-width: 960px) {
+    @media (max-width: 980px) {
       .houses { grid-template-columns: repeat(2, 1fr); }
       .grid { grid-template-columns: 1fr; }
     }
@@ -99,7 +99,7 @@
       align-items: center;
     }
     .board {
-      min-height: 300px;
+      min-height: 290px;
       border: 1px dashed var(--gold-soft);
       border-radius: 10px;
       display: flex;
@@ -108,22 +108,59 @@
       overflow: hidden;
       background: #0f1119;
     }
-    .board img, .board iframe { width: 100%; height: 420px; border: 0; object-fit: contain; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    .dice-big { font-size: 32px; font-weight: 800; color: var(--gold); text-align: center; margin: 10px 0; }
-    .log { max-height: 220px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+    .board img, .board iframe { width: 100%; height: 390px; border: 0; object-fit: contain; }
+    .cams {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) { .cams { grid-template-columns: 1fr; } }
+    .cam-slot {
+      background: var(--panel-2);
+      border: 1px solid var(--gold-soft);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cam-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090b10;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cam-frame iframe, .cam-frame video { width: 100%; height: 100%; border: 0; object-fit: cover; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+    .dice-big { font-size: 30px; font-weight: 800; color: var(--gold); text-align: center; margin: 10px 0; }
+    .log { max-height: 200px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
     .log-item { padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
     .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
     .tab.active { background: var(--gold); color: #111; }
-    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .yt-box {
+      background: #090b10;
+      border: 1px solid var(--gold-soft);
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .yt-box iframe { width: 100%; height: 210px; border: 0; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">HOGWARTS ONLINE-SPIELTISCH</div>
     <div class="sync-bar">
-      <label for="roomInput" class="hint" style="margin:0;">Raum:</label>
-      <input id="roomInput" value="hogwarts-runde-1" style="width:160px;" />
+      <label for="roomInput" class="hint">Raum:</label>
+      <input id="roomInput" value="hogwarts-runde-1" style="width:155px;" />
       <button id="joinBtn" type="button">Verbinden</button>
       <select id="roleSelect">
         <option value="sl">SL / Host</option>
@@ -148,7 +185,12 @@
         <div class="board" id="board">
           <span class="hint">Noch kein Handout aktiv – URL eintragen oder Datei wählen.</span>
         </div>
-        <div class="hint">Hinweis: Lokale Uploads bleiben nur auf diesem Gerät; für Live-Sync bei allen eine HTTPS-URL nutzen.</div>
+      </section>
+
+      <section class="card">
+        <h2>Kamera-Slots (3 Spieler / VDO.Ninja / Lokal)</h2>
+        <div class="cams" id="camsGrid"></div>
+        <div class="hint" style="margin-top:8px;">Tipp: Für Live-Kameras mit Freunden eine VDO.Ninja-View-URL eintragen oder „Eigene Cam“ starten.</div>
       </section>
 
       <section class="card">
@@ -162,6 +204,22 @@
     </div>
 
     <div>
+      <section class="card">
+        <h2>YouTube Ambiente-Player</h2>
+        <div class="row">
+          <input id="ytInput" placeholder="YouTube-Link oder Video-ID (z. B. dQw4w9WgXcQ)" style="flex:1;" />
+          <button id="ytLoadBtn" type="button">Laden</button>
+        </div>
+        <div class="row">
+          <button id="ytSyncBtn" type="button">An Raum senden</button>
+          <a id="ytExtLink" href="#" target="_blank" rel="noopener noreferrer" class="hint" style="margin-left:auto;">Auf YouTube öffnen ↗</a>
+        </div>
+        <div class="yt-box" id="ytBox">
+          <span class="hint">Kein Track geladen.</span>
+        </div>
+        <div class="hint" style="margin-top:6px;">Hinweis: Bei Fehler 153 blockiert das Video das Einbetten – dann über „Auf YouTube öffnen“ starten.</div>
+      </section>
+
       <section class="card">
         <h2>2W6 Würfel-Altar</h2>
         <div class="row">
@@ -186,8 +244,8 @@
           <button class="tab" data-note="p1" type="button">Spieler 1</button>
           <button class="tab" data-note="p2" type="button">Spieler 2</button>
         </div>
-        <textarea id="noteArea" rows="6" style="width:100%;" placeholder="Notizen…"></textarea>
-        <div class="hint">Notizen werden lokal im Browser gespeichert (nicht über Firebase synchronisiert).</div>
+        <textarea id="noteArea" rows="5" style="width:100%;" placeholder="Notizen…"></textarea>
+        <div class="hint">Notizen bleiben lokal im Browser (nicht über Firebase synchronisiert).</div>
       </section>
     </div>
   </main>
@@ -212,177 +270,3 @@
     let currentRoom = "hogwarts-runde-1";
     let unsubs = [];
     let currentNoteTab = "sl";
-    let latestHouses = { Gryffindor: 120, Hufflepuff: 105, Ravenclaw: 130, Slytherin: 115 };
-
-    const statusEl = document.getElementById("syncStatus");
-    const roomInput = document.getElementById("roomInput");
-    const roleSelect = document.getElementById("roleSelect");
-
-    try {
-      const app = initializeApp(firebaseConfig);
-      db = getDatabase(app);
-    } catch (e) {
-      statusEl.textContent = "Firebase-Fehler";
-      statusEl.className = "status local";
-    }
-
-    function renderHouses() {
-      const bar = document.getElementById("housesBar");
-      bar.innerHTML = "";
-      HOUSES.forEach((h) => {
-        const div = document.createElement("div");
-        div.className = "house";
-        div.innerHTML = `
-          <div>
-            <div style="font-size:12px;color:var(--muted)">${h}</div>
-            <div class="house-pts">${latestHouses[h] ?? 0}</div>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button type="button" data-h="${h}" data-d="-5">-5</button>
-            <button type="button" data-h="${h}" data-d="5">+5</button>
-            <button type="button" data-h="${h}" data-d="10">+10</button>
-          </div>`;
-        bar.appendChild(div);
-      });
-      bar.querySelectorAll("button").forEach((btn) => {
-        btn.onclick = () => {
-          const h = btn.dataset.h;
-          const next = (latestHouses[h] ?? 0) + Number(btn.dataset.d);
-          latestHouses[h] = next;
-          renderHouses();
-          if (db) update(ref(db, `rooms/${currentRoom}/houses`), { [h]: next });
-        };
-      });
-    }
-
-    function renderBoard(url, type) {
-      const board = document.getElementById("board");
-      if (!url) {
-        board.innerHTML = `<span class="hint">Noch kein Handout aktiv.</span>`;
-        return;
-      }
-      if (type === "pdf" || url.toLowerCase().includes(".pdf")) {
-        board.innerHTML = `<iframe src="${url}" title="PDF Handout"></iframe>`;
-      } else {
-        board.innerHTML = `<img src="${url}" alt="Handout" />`;
-      }
-    }
-
-    function connectRoom(room) {
-      currentRoom = (room || "hogwarts-runde-1").trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
-      roomInput.value = currentRoom;
-      unsubs.forEach((fn) => fn());
-      unsubs = [];
-
-      if (!db) return;
-      statusEl.textContent = `Live: ${currentRoom}`;
-      statusEl.className = "status live";
-
-      const housesRef = ref(db, `rooms/${currentRoom}/houses`);
-      const unsubH = onValue(housesRef, (snap) => {
-        if (snap.exists()) {
-          latestHouses = { ...latestHouses, ...snap.val() };
-          renderHouses();
-        } else {
-          set(housesRef, latestHouses);
-        }
-      });
-
-      const boardRef = ref(db, `rooms/${currentRoom}/board`);
-      const unsubB = onValue(boardRef, (snap) => {
-        if (snap.exists()) {
-          const v = snap.val();
-          renderBoard(v.url, v.type);
-        }
-      });
-
-      const diceRef = ref(db, `rooms/${currentRoom}/dice`);
-      const unsubD = onValue(diceRef, (snap) => {
-        const log = document.getElementById("diceLog");
-        log.innerHTML = "";
-        if (!snap.exists()) return;
-        const items = Object.values(snap.val()).reverse().slice(0, 30);
-        items.forEach((it) => {
-          const d = document.createElement("div");
-          d.className = "log-item";
-          d.textContent = `${it.who}: ${it.d1}+${it.d2}${it.bonus >= 0 ? "+" + it.bonus : it.bonus} = ${it.total}`;
-          log.appendChild(d);
-        });
-      });
-
-      const mystRef = ref(db, `rooms/${currentRoom}/mysteries`);
-      const unsubM = onValue(mystRef, (snap) => {
-        const list = document.getElementById("mysteryList");
-        list.innerHTML = "";
-        if (!snap.exists()) return;
-        Object.entries(snap.val()).reverse().forEach(([id, item]) => {
-          const d = document.createElement("div");
-          d.className = "log-item";
-          d.style.display = "flex";
-          d.style.justifyContent = "space-between";
-          d.style.alignItems = "center";
-          const txt = document.createElement("span");
-          txt.textContent = (item.done ? "✓ " : "• ") + item.text;
-          if (item.done) txt.style.opacity = "0.6";
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.checked = !!item.done;
-          cb.onchange = () => update(ref(db, `rooms/${currentRoom}/mysteries/${id}`), { done: cb.checked });
-          d.append(txt, cb);
-          list.appendChild(d);
-        });
-      });
-
-      unsubs.push(unsubH, unsubB, unsubD, unsubM);
-    }
-
-    document.getElementById("joinBtn").onclick = () => connectRoom(roomInput.value);
-
-    document.getElementById("setUrlBtn").onclick = () => {
-      const url = document.getElementById("handoutUrl").value.trim();
-      if (!url) return;
-      const type = url.toLowerCase().includes(".pdf") ? "pdf" : "img";
-      renderBoard(url, type);
-      if (db) set(ref(db, `rooms/${currentRoom}/board`), { url, type, ts: Date.now() });
-    };
-
-    document.getElementById("fileInput").onchange = (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      const blobUrl = URL.createObjectURL(f);
-      renderBoard(blobUrl, f.type.includes("pdf") ? "pdf" : "img");
-    };
-
-    document.getElementById("rollBtn").onclick = () => {
-      const d1 = Math.floor(Math.random() * 6) + 1;
-      const d2 = Math.floor(Math.random() * 6) + 1;
-      const bonus = Number(document.getElementById("bonusSelect").value);
-      const total = d1 + d2 + bonus;
-      const who = document.getElementById("rollerName").value.trim() || roleSelect.value;
-      document.getElementById("diceResult").textContent = `${total} (${d1} + ${d2}${bonus >= 0 ? " + " + bonus : " - " + Math.abs(bonus)})`;
-      if (db) push(ref(db, `rooms/${currentRoom}/dice`), { who, d1, d2, bonus, total, ts: Date.now() });
-    };
-
-    document.getElementById("addMysteryBtn").onclick = () => {
-      const inp = document.getElementById("mysteryInput");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      if (db) push(ref(db, `rooms/${currentRoom}/mysteries`), { text, done: false, ts: Date.now() });
-    };
-
-    const noteArea = document.getElementById("noteArea");
-    function loadNoteTab(tab) {
-      currentNoteTab = tab;
-      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.note === tab));
-      noteArea.value = localStorage.getItem(`hogwarts_note_${tab}`) || "";
-    }
-    document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => loadNoteTab(b.dataset.note)));
-    noteArea.oninput = () => localStorage.setItem(`hogwarts_note_${currentNoteTab}`, noteArea.value);
-
-    renderHouses();
-    loadNoteTab("sl");
-    connectRoom(currentRoom);
-  </script>
-</body>
-</html>
