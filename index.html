@@ -167,7 +167,7 @@
         <option value="p1">Spieler 1</option>
         <option value="p2">Spieler 2</option>
       </select>
-      <span id="syncStatus" class="status local">Lokal / Verbinde…</span>
+      <span id="syncStatus" class="status local">Lokal</span>
     </div>
   </header>
 
@@ -190,7 +190,7 @@
       <section class="card">
         <h2>Kamera-Slots (3 Spieler / VDO.Ninja / Lokal)</h2>
         <div class="cams" id="camsGrid"></div>
-        <div class="hint" style="margin-top:8px;">Tipp: Für Live-Kameras mit Freunden eine VDO.Ninja-View-URL eintragen oder „Eigene Cam“ starten.</div>
+        <div class="hint" style="margin-top:8px;">Für Live-Kameras mit Freunden eine VDO.Ninja-View-URL eintragen oder „Eigene Cam“ starten.</div>
       </section>
 
       <section class="card">
@@ -217,7 +217,6 @@
         <div class="yt-box" id="ytBox">
           <span class="hint">Kein Track geladen.</span>
         </div>
-        <div class="hint" style="margin-top:6px;">Hinweis: Bei Fehler 153 blockiert das Video das Einbetten – dann über „Auf YouTube öffnen“ starten.</div>
       </section>
 
       <section class="card">
@@ -250,23 +249,336 @@
     </div>
   </main>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getDatabase, ref, set, push, onValue, update } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+  <script>
+    const DB_BASE = "https://hogwartspnp-ce828-default-rtdb.europe-west1.firebasedatabase.app";
+    const HOUSES = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyD4qGNN9mzQ52tLSr8W2di28Q6Zpr6YzDQ",
-      authDomain: "hogwartspnp-ce828.firebaseapp.com",
-      databaseURL: "https://hogwartspnp-ce828-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "hogwartspnp-ce828",
-      storageBucket: "hogwartspnp-ce828.firebasestorage.app",
-      messagingSenderId: "13137104680",
-      appId: "1:13137104680:web:28a496365a33d5c986ca1d",
-      measurementId: "G-56TR6W4L7J"
+    let currentRoom = "hogwarts-runde-1";
+    let pollTimer = null;
+    let currentNoteTab = "sl";
+    let latestHouses = { Gryffindor: 120, Hufflepuff: 105, Ravenclaw: 130, Slytherin: 115 };
+    let currentYtId = "";
+    const camUrls = ["", "", ""];
+    let lastBoardTs = 0;
+    let lastYtTs = 0;
+
+    const statusEl = document.getElementById("syncStatus");
+    const roomInput = document.getElementById("roomInput");
+    const roleSelect = document.getElementById("roleSelect");
+
+    function roomUrl(path) {
+      return `${DB_BASE}/rooms/${currentRoom}/${path}.json`;
+    }
+
+    async function dbGet(path) {
+      const res = await fetch(roomUrl(path), { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function dbPatch(path, data) {
+      const res = await fetch(roomUrl(path), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    async function dbPut(path, data) {
+      const res = await fetch(roomUrl(path), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    async function dbPost(path, data) {
+      const res = await fetch(roomUrl(path), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    function extractYouTubeId(raw) {
+      const s = (raw || "").trim();
+      if (!s) return "";
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+
+    function renderYouTube(videoId) {
+      currentYtId = videoId;
+      const box = document.getElementById("ytBox");
+      const link = document.getElementById("ytExtLink");
+      if (!videoId) {
+        box.innerHTML = `<span class="hint">Kein Track geladen.</span>`;
+        link.href = "#";
+        return;
+      }
+      link.href = `https://www.youtube.com/watch?v=${videoId}`;
+      box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" allow="autoplay; encrypted-media" allowfullscreen title="YouTube Ambiente"></iframe>`;
+    }
+
+    function renderCams() {
+      const grid = document.getElementById("camsGrid");
+      grid.innerHTML = "";
+      [0, 1, 2].forEach((idx) => {
+        const slot = document.createElement("div");
+        slot.className = "cam-slot";
+        const frame = document.createElement("div");
+        frame.className = "cam-frame";
+        if (camUrls[idx]) {
+          frame.innerHTML = `<iframe src="${camUrls[idx]}" allow="camera; microphone; autoplay" allowfullscreen title="Kamera ${idx + 1}"></iframe>`;
+        } else {
+          frame.innerHTML = `<span class="hint">Slot ${idx + 1} leer</span>`;
+        }
+        const inp = document.createElement("input");
+        inp.placeholder = `Kamera ${idx + 1} URL (https://...)`;
+        inp.value = camUrls[idx];
+
+        const row = document.createElement("div");
+        row.className = "row";
+        row.style.margin = "0";
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.textContent = "Setzen";
+        saveBtn.onclick = async () => {
+          camUrls[idx] = inp.value.trim();
+          renderCams();
+          try { await dbPatch("cams", { [idx]: camUrls[idx] }); } catch {}
+        };
+
+        const localBtn = document.createElement("button");
+        localBtn.type = "button";
+        localBtn.textContent = "Eigene Cam";
+        localBtn.onclick = async () => {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            frame.innerHTML = "";
+            const vid = document.createElement("video");
+            vid.autoplay = true;
+            vid.playsInline = true;
+            vid.muted = true;
+            vid.srcObject = stream;
+            frame.appendChild(vid);
+          } catch {
+            frame.innerHTML = `<span class="hint">Cam blockiert</span>`;
+          }
+        };
+
+        row.append(saveBtn, localBtn);
+        slot.append(frame, inp, row);
+        grid.appendChild(slot);
+      });
+    }
+
+    function renderHouses() {
+      const bar = document.getElementById("housesBar");
+      bar.innerHTML = "";
+      HOUSES.forEach((h) => {
+        const div = document.createElement("div");
+        div.className = "house";
+        div.innerHTML = `
+          <div>
+            <div style="font-size:12px;color:var(--muted)">${h}</div>
+            <div class="house-pts">${latestHouses[h] ?? 0}</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button type="button" data-h="${h}" data-d="-5">-5</button>
+            <button type="button" data-h="${h}" data-d="5">+5</button>
+            <button type="button" data-h="${h}" data-d="10">+10</button>
+          </div>`;
+        bar.appendChild(div);
+      });
+      bar.querySelectorAll("button").forEach((btn) => {
+        btn.onclick = async () => {
+          const h = btn.dataset.h;
+          const next = (latestHouses[h] ?? 0) + Number(btn.dataset.d);
+          latestHouses[h] = next;
+          renderHouses();
+          try { await dbPatch("houses", { [h]: next }); } catch {}
+        };
+      });
+    }
+
+    function renderBoard(url, type) {
+      const board = document.getElementById("board");
+      if (!url) {
+        board.innerHTML = `<span class="hint">Noch kein Handout aktiv.</span>`;
+        return;
+      }
+      if (type === "pdf" || url.toLowerCase().includes(".pdf")) {
+        board.innerHTML = `<iframe src="${url}" title="PDF Handout"></iframe>`;
+      } else {
+        board.innerHTML = `<img src="${url}" alt="Handout" />`;
+      }
+    }
+
+    function renderDice(diceObj) {
+      const log = document.getElementById("diceLog");
+      log.innerHTML = "";
+      if (!diceObj) return;
+      Object.values(diceObj).reverse().slice(0, 30).forEach((it) => {
+        const d = document.createElement("div");
+        d.className = "log-item";
+        d.textContent = `${it.who}: ${it.d1}+${it.d2}${it.bonus >= 0 ? "+" + it.bonus : it.bonus} = ${it.total}`;
+        log.appendChild(d);
+      });
+    }
+
+    function renderMysteries(mystObj) {
+      const list = document.getElementById("mysteryList");
+      list.innerHTML = "";
+      if (!mystObj) return;
+      Object.entries(mystObj).reverse().forEach(([id, item]) => {
+        const d = document.createElement("div");
+        d.className = "log-item";
+        d.style.display = "flex";
+        d.style.justifyContent = "space-between";
+        d.style.alignItems = "center";
+        const txt = document.createElement("span");
+        txt.textContent = (item.done ? "✓ " : "• ") + item.text;
+        if (item.done) txt.style.opacity = "0.6";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!item.done;
+        cb.onchange = async () => {
+          try { await dbPatch(`mysteries/${id}`, { done: cb.checked }); } catch {}
+        };
+        d.append(txt, cb);
+        list.appendChild(d);
+      });
+    }
+
+    async function syncOnce() {
+      try {
+        const data = await dbGet("");
+        statusEl.textContent = `Live: ${currentRoom}`;
+        statusEl.className = "status live";
+
+        if (!data) {
+          await dbPut("houses", latestHouses);
+          return;
+        }
+        if (data.houses) {
+          latestHouses = { ...latestHouses, ...data.houses };
+          renderHouses();
+        }
+        if (data.board && data.board.ts && data.board.ts !== lastBoardTs) {
+          lastBoardTs = data.board.ts;
+          renderBoard(data.board.url, data.board.type);
+        }
+        if (data.cams) {
+          const activeEl = document.activeElement;
+          let changed = false;
+          [0, 1, 2].forEach((i) => {
+            if (typeof data.cams[i] === "string" && data.cams[i] !== camUrls[i]) {
+              camUrls[i] = data.cams[i];
+              changed = true;
+            }
+          });
+          if (changed && !(activeEl && activeEl.closest && activeEl.closest(".cam-slot"))) {
+            renderCams();
+          }
+        }
+        if (data.youtube && data.youtube.videoId && data.youtube.ts !== lastYtTs) {
+          lastYtTs = data.youtube.ts;
+          renderYouTube(data.youtube.videoId);
+        }
+        renderDice(data.dice);
+        renderMysteries(data.mysteries);
+      } catch (err) {
+        statusEl.textContent = "Sync-Fehler (Rules/URL)";
+        statusEl.className = "status local";
+      }
+    }
+
+    function connectRoom(room) {
+      currentRoom = (room || "hogwarts-runde-1").trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
+      roomInput.value = currentRoom;
+      lastBoardTs = 0;
+      lastYtTs = 0;
+      if (pollTimer) clearInterval(pollTimer);
+      syncOnce();
+      pollTimer = setInterval(syncOnce, 2500);
+    }
+
+    document.getElementById("joinBtn").onclick = () => connectRoom(roomInput.value);
+
+    document.getElementById("setUrlBtn").onclick = async () => {
+      const url = document.getElementById("handoutUrl").value.trim();
+      if (!url) return;
+      const type = url.toLowerCase().includes(".pdf") ? "pdf" : "img";
+      const ts = Date.now();
+      lastBoardTs = ts;
+      renderBoard(url, type);
+      try { await dbPut("board", { url, type, ts }); } catch {}
     };
 
-    const HOUSES = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
-    let db = null;
-    let currentRoom = "hogwarts-runde-1";
-    let unsubs = [];
-    let currentNoteTab = "sl";
+    document.getElementById("fileInput").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      renderBoard(URL.createObjectURL(f), f.type.includes("pdf") ? "pdf" : "img");
+    };
+
+    document.getElementById("ytLoadBtn").onclick = () => {
+      const id = extractYouTubeId(document.getElementById("ytInput").value);
+      if (id) renderYouTube(id);
+    };
+
+    document.getElementById("ytSyncBtn").onclick = async () => {
+      const id = extractYouTubeId(document.getElementById("ytInput").value) || currentYtId;
+      if (!id) return;
+      const ts = Date.now();
+      lastYtTs = ts;
+      renderYouTube(id);
+      try { await dbPut("youtube", { videoId: id, ts }); } catch {}
+    };
+
+    document.getElementById("rollBtn").onclick = async () => {
+      const d1 = Math.floor(Math.random() * 6) + 1;
+      const d2 = Math.floor(Math.random() * 6) + 1;
+      const bonus = Number(document.getElementById("bonusSelect").value);
+      const total = d1 + d2 + bonus;
+      const who = document.getElementById("rollerName").value.trim() || roleSelect.value;
+      document.getElementById("diceResult").textContent = `${total} (${d1} + ${d2}${bonus >= 0 ? " + " + bonus : " - " + Math.abs(bonus)})`;
+      try {
+        await dbPost("dice", { who, d1, d2, bonus, total, ts: Date.now() });
+        await syncOnce();
+      } catch {}
+    };
+
+    document.getElementById("addMysteryBtn").onclick = async () => {
+      const inp = document.getElementById("mysteryInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      try {
+        await dbPost("mysteries", { text, done: false, ts: Date.now() });
+        await syncOnce();
+      } catch {}
+    };
+
+    const noteArea = document.getElementById("noteArea");
+    function loadNoteTab(tab) {
+      currentNoteTab = tab;
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.note === tab));
+      noteArea.value = localStorage.getItem(`hogwarts_note_${tab}`) || "";
+    }
+    document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => loadNoteTab(b.dataset.note)));
+    noteArea.oninput = () => localStorage.setItem(`hogwarts_note_${currentNoteTab}`, noteArea.value);
+
+    // UI immer zuerst vollständig aufbauen
+    renderHouses();
+    renderCams();
+    loadNoteTab("sl");
+    connectRoom(currentRoom);
+  </script>
+</body>
+</html>
