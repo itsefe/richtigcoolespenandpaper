@@ -595,4 +595,417 @@
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    const DB_BASE = "
+    const DB_BASE = "https://hogwartspnp-ce828-default-rtdb.europe-west1.firebasedatabase.app/rooms";
+    let roomId = "hogwarts-runde-1";
+    let soundOn = true;
+    let currentNote = "sl";
+    let ytPlayer = null;
+    let ytReady = false;
+    let lastBoardTs = 0;
+    let lastDiceTs = 0;
+    let lastSfxTs = 0;
+    let lastYtUpdatedAt = 0;
+    let localPanic = false;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function setStatus(text, isErr = false) {
+      const el = document.getElementById("syncStatus");
+      el.textContent = text;
+      el.classList.toggle("err", isErr);
+    }
+
+    async function dbGet() {
+      const res = await fetch(`${DB_BASE}/${encodeURIComponent(roomId)}.json`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+    async function dbPut(path, data) {
+      const res = await fetch(`${DB_BASE}/${encodeURIComponent(roomId)}/${path}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+
+    const ptsState = { gryf: 120, huff: 105, rave: 130, slyt: 115 };
+    function renderPoints() {
+      for (const k of Object.keys(ptsState)) {
+        document.getElementById(`pts-${k}`).textContent = ptsState[k];
+      }
+    }
+    async function addPts(house, delta) {
+      ptsState[house] = (ptsState[house] || 0) + delta;
+      renderPoints();
+      await dbPut(`houses/${house}`, ptsState[house]).catch(() => {});
+    }
+
+    function renderBoard(url, type) {
+      const box = document.getElementById("boardView");
+      if (!url) {
+        box.textContent = "Noch kein Handout aktiv – URL eintragen oder Datei wählen.";
+        return;
+      }
+      if (type === "pdf" || /\.pdf(\?|$)/i.test(url)) {
+        box.innerHTML = `<iframe src="${url}"></iframe>`;
+      } else {
+        box.innerHTML = `<img src="${url}" alt="Handout" />`;
+      }
+    }
+    document.getElementById("boardShowBtn").onclick = async () => {
+      const url = document.getElementById("boardUrlInput").value.trim();
+      if (!url) return;
+      const type = /\.pdf(\?|$)/i.test(url) ? "pdf" : "img";
+      const ts = Date.now();
+      lastBoardTs = ts;
+      renderBoard(url, type);
+      await dbPut("board", { url, type, ts }).catch(() => {});
+    };
+    document.getElementById("fileInput").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      if (f.type.includes("pdf")) {
+        renderBoard(URL.createObjectURL(f), "pdf");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1200;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+          const ts = Date.now();
+          lastBoardTs = ts;
+          renderBoard(dataUrl, "img");
+          dbPut("board", { url: dataUrl, type: "img", ts }).catch(() => {});
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    };
+
+    function setCamUrl(slot) {
+      const url = document.getElementById(`camUrl${slot}`).value.trim();
+      if (!url) return;
+      document.getElementById(`camFrame${slot}`).innerHTML = `<iframe src="${url}" allow="camera; microphone; autoplay; fullscreen"></iframe>`;
+      dbPut(`cams/slot${slot}`, url).catch(() => {});
+    }
+    async function startLocalCam(slot) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        const frame = document.getElementById(`camFrame${slot}`);
+        frame.innerHTML = `<video autoplay playsinline muted></video>`;
+        frame.querySelector("video").srcObject = stream;
+      } catch (e) {
+        alert("Kamera konnte nicht gestartet werden: " + e.message);
+      }
+    }
+
+    function playDiceTone(kind) {
+      if (!soundOn) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+      if (kind === "crit") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.18);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now); osc.stop(now + 0.45);
+      } else if (kind === "fail") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.35);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.start(now); osc.stop(now + 0.4);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(340, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.start(now); osc.stop(now + 0.16);
+      }
+    }
+
+    function showDice(d, silent = false) {
+      const box = document.getElementById("diceResultBox");
+      box.classList.remove("dice-crit", "dice-fail");
+      document.getElementById("diceTotal").textContent = d.total;
+      const modStr = d.mod >= 0 ? `+${d.mod}` : d.mod;
+      document.getElementById("diceMeta").textContent = `${d.who}: [${d.d1} + ${d.d2}] ${modStr}`;
+
+      const log = document.getElementById("diceLog");
+      const line = document.createElement("div");
+      line.textContent = `🎲 ${d.who}: ${d.total} (${d.d1}+${d.d2} ${modStr})`;
+      log.prepend(line);
+      while (log.children.length > 20) log.removeChild(log.lastChild);
+
+      if ((d.d1 === 1 && d.d2 === 1) || d.total <= 6) {
+        box.classList.add("dice-fail");
+        if (!silent) playDiceTone("fail");
+      } else if (d.total >= 10) {
+        box.classList.add("dice-crit");
+        if (!silent) playDiceTone("crit");
+      } else if (!silent) {
+        playDiceTone("normal");
+      }
+    }
+
+    document.getElementById("rollBtn").onclick = async () => {
+      const d1 = Math.floor(Math.random() * 6) + 1;
+      const d2 = Math.floor(Math.random() * 6) + 1;
+      const mod = parseInt(document.getElementById("diceMod").value, 10) || 0;
+      const who = document.getElementById("diceWho").value.trim() || "Spieler";
+      const payload = { d1, d2, mod, total: d1 + d2 + mod, who, ts: Date.now() };
+      lastDiceTs = payload.ts;
+      showDice(payload);
+      await dbPut("lastDice", payload).catch(() => {});
+    };
+    function clearDiceLog() { document.getElementById("diceLog").innerHTML = ""; }
+
+    function playSfx(type) {
+      if (!soundOn) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (type === "door") {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(165, now + 0.55);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.65);
+      } else if (type === "thunder") {
+        const buf = ctx.createBuffer(1, ctx.sampleRate * 0.9, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.3));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass"; filter.frequency.value = 320;
+        const g = ctx.createGain(); g.gain.value = 0.5;
+        src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+        src.start(now);
+      } else if (type === "fire") {
+        for (let i = 0; i < 4; i++) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(800 + Math.random() * 1400, now + i * 0.08);
+          g.gain.setValueAtTime(0.03, now + i * 0.08);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.04);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.05);
+        }
+      } else if (type === "owl") {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.25);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.14, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.35);
+      }
+    }
+
+    window.triggerSfx = async function triggerSfx(type) {
+      const ts = Date.now();
+      lastSfxTs = ts;
+      try {
+        playSfx(type);
+      } catch (e) {
+        console.warn("SFX lokal fehlgeschlagen:", e);
+      }
+      await dbPut("sfx", { type, ts }).catch(() => {});
+    };
+
+    function extractYtId(input) {
+      const s = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : "";
+    }
+    window.onYouTubeIframeAPIReady = () => {
+      ytPlayer = new YT.Player("ytPlayer", {
+        height: "100%", width: "100%",
+        playerVars: { autoplay: 0, controls: 1, playsinline: 1 },
+        events: { onReady: () => { ytReady = true; } }
+      });
+    };
+
+    let currentYtState = null;
+    function applyYtSync(yt) {
+      if (!yt || !yt.videoId || !ytReady) return;
+      document.getElementById("ytOpenLink").href = `https://www.youtube.com/watch?v=${yt.videoId}`;
+      const expectedTime = yt.state === "play"
+        ? (yt.anchorTime || 0) + Math.max(0, (Date.now() - (yt.updatedAt || Date.now())) / 1000)
+        : (yt.anchorTime || 0);
+
+      const loadedUrl = ytPlayer.getVideoUrl?.() || "";
+      if (!loadedUrl.includes(yt.videoId)) {
+        if (yt.state === "play") ytPlayer.loadVideoById(yt.videoId, expectedTime);
+        else ytPlayer.cueVideoById(yt.videoId, expectedTime);
+        return;
+      }
+      const cur = ytPlayer.getCurrentTime?.() || 0;
+      if (Math.abs(cur - expectedTime) > 2.5) {
+        ytPlayer.seekTo(expectedTime, true);
+      }
+      const pState = ytPlayer.getPlayerState?.();
+      if (yt.state === "play" && pState !== YT.PlayerState.PLAYING) {
+        ytPlayer.playVideo();
+        document.getElementById("ytSyncNowBtn").style.display = "inline-block";
+      } else if (yt.state === "pause" && pState === YT.PlayerState.PLAYING) {
+        ytPlayer.pauseVideo();
+      }
+    }
+
+    document.getElementById("ytLoadBtn").onclick = async () => {
+      const id = extractYtId(document.getElementById("ytInput").value);
+      if (!id) return alert("Bitte gültigen YouTube-Link oder Video-ID eingeben.");
+      const payload = { videoId: id, state: "play", anchorTime: 0, updatedAt: Date.now() };
+      lastYtUpdatedAt = payload.updatedAt;
+      currentYtState = payload;
+      applyYtSync(payload);
+      await dbPut("yt", payload).catch(() => {});
+    };
+    document.getElementById("ytPlayBtn").onclick = async () => {
+      const id = currentYtState?.videoId || extractYtId(document.getElementById("ytInput").value);
+      if (!id) return;
+      const anchor = ytReady ? (ytPlayer.getCurrentTime?.() || 0) : 0;
+      const payload = { videoId: id, state: "play", anchorTime: anchor, updatedAt: Date.now() };
+      lastYtUpdatedAt = payload.updatedAt;
+      currentYtState = payload;
+      applyYtSync(payload);
+      await dbPut("yt", payload).catch(() => {});
+    };
+    document.getElementById("ytPauseBtn").onclick = async () => {
+      const id = currentYtState?.videoId;
+      if (!id) return;
+      const anchor = ytReady ? (ytPlayer.getCurrentTime?.() || 0) : 0;
+      const payload = { videoId: id, state: "pause", anchorTime: anchor, updatedAt: Date.now() };
+      lastYtUpdatedAt = payload.updatedAt;
+      currentYtState = payload;
+      applyYtSync(payload);
+      await dbPut("yt", payload).catch(() => {});
+    };
+    document.getElementById("ytSyncNowBtn").onclick = () => {
+      if (currentYtState) applyYtSync(currentYtState);
+      document.getElementById("ytSyncNowBtn").style.display = "none";
+    };
+
+    function renderPanic(active) {
+      localPanic = !!active;
+      document.getElementById("panicOverlay").classList.toggle("open", localPanic);
+      document.getElementById("panicBtn").classList.toggle("active", localPanic);
+    }
+    async function togglePanic(forceState) {
+      const next = typeof forceState === "boolean" ? forceState : !localPanic;
+      renderPanic(next);
+      await dbPut("panic", next).catch(() => {});
+    }
+    document.getElementById("panicBtn").onclick = () => togglePanic();
+
+    document.getElementById("spellsBtn").onclick = () => {
+      document.getElementById("spellsOverlay").classList.add("open");
+    };
+    document.getElementById("soundToggleBtn").onclick = (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? "Ton: AN" : "Ton: AUS";
+    };
+
+    const notesArea = document.getElementById("notesArea");
+    function loadNote() {
+      notesArea.value = localStorage.getItem(`hogwarts_note_${roomId}_${currentNote}`) || "";
+    }
+    function switchNote(tab, btn) {
+      currentNote = tab;
+      document.querySelectorAll(".note-tabs button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      loadNote();
+    }
+    notesArea.oninput = () => {
+      localStorage.setItem(`hogwarts_note_${roomId}_${currentNote}`, notesArea.value);
+    };
+
+    async function poll() {
+      try {
+        const data = await dbGet();
+        setStatus(`Live: ${roomId}`);
+        if (!data) return;
+
+        if (data.houses) {
+          for (const k of ["gryf", "huff", "rave", "slyt"]) {
+            if (typeof data.houses[k] === "number") ptsState[k] = data.houses[k];
+          }
+          renderPoints();
+        }
+        if (data.board && data.board.ts !== lastBoardTs) {
+          lastBoardTs = data.board.ts;
+          renderBoard(data.board.url, data.board.type);
+        }
+        if (data.lastDice && data.lastDice.ts !== lastDiceTs) {
+          lastDiceTs = data.lastDice.ts;
+          showDice(data.lastDice, false);
+        }
+        if (data.sfx && data.sfx.ts !== lastSfxTs) {
+          lastSfxTs = data.sfx.ts;
+          playSfx(data.sfx.type);
+        }
+        if (data.yt && data.yt.updatedAt !== lastYtUpdatedAt) {
+          lastYtUpdatedAt = data.yt.updatedAt;
+          currentYtState = data.yt;
+          applyYtSync(data.yt);
+        }
+        if (typeof data.panic === "boolean" && data.panic !== localPanic) {
+          renderPanic(data.panic);
+        }
+      } catch (e) {
+        setStatus("Sync-Fehler", true);
+      }
+    }
+
+    document.getElementById("connectBtn").onclick = () => {
+      const next = document.getElementById("roomInput").value.trim();
+      if (!next) return;
+      roomId = next;
+      lastBoardTs = lastDiceTs = lastSfxTs = lastYtUpdatedAt = 0;
+      loadNote();
+      poll();
+    };
+
+    loadNote();
+    poll();
+    setInterval(poll, 2000);
+  </script>
+</body>
+</html>
