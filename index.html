@@ -3,582 +3,681 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hogwarts Online-Spieltisch</title>
+  <title>Hogwarts Online-Spieltisch – Die Uhrwerk-Schwalben</title>
   <style>
     :root {
-      --bg: #0c0d12;
-      --panel: #151722;
-      --panel-2: #1c1f2e;
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-2: #19202e;
+      --border: #283247;
       --gold: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.22);
-      --text: #f3efe4;
-      --muted: #a6a39a;
-      --ok: #38c172;
-      --warn: #f59e0b;
+      --gold-soft: rgba(212, 175, 55, 0.16);
+      --text: #eef1f6;
+      --muted: #9aa4b8;
+      --gryf: #a62b2b;
+      --huff: #d4a62a;
+      --rave: #2b5ea6;
+      --slyt: #1f6f4a;
+      --danger: #d94646;
+      --ok: #2ecc71;
     }
-    * { box-sizing: border-box; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top, #1b1829, var(--bg) 60%);
+      background: radial-gradient(circle at top, #171e2d 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
+      padding: 12px;
     }
-    header {
+
+    .topbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 18px;
-      background: rgba(18, 20, 30, 0.92);
-      border-bottom: 1px solid var(--gold-soft);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
     }
-    .brand { font-weight: 700; color: var(--gold); letter-spacing: 0.4px; }
-    .sync-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .brand-title { font-weight: 800; letter-spacing: 0.6px; color: var(--gold); font-size: 1rem; }
+    .brand-sub { font-size: 0.72rem; color: var(--muted); }
+
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
     input, select, textarea, button {
+      font-family: inherit;
+      font-size: 0.84rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
-      border: 1px solid var(--gold-soft);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 13px;
+      padding: 6px 10px;
     }
-    button { cursor: pointer; font-weight: 600; }
-    button:hover { border-color: var(--gold); }
-    .status {
-      font-size: 12px;
-      padding: 4px 8px;
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { background: #232c40; border-color: #3a4763; }
+    button:active { transform: scale(0.97); }
+    .btn-gold { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+    .btn-gold:hover { background: rgba(212,175,55,0.28); }
+    .btn-panic { background: rgba(217,70,70,0.16); border-color: var(--danger); color: #ff8a8a; }
+    .btn-panic.active { background: var(--danger); color: #fff; }
+    .status-pill {
+      font-size: 0.78rem;
+      padding: 5px 10px;
       border-radius: 999px;
-      border: 1px solid var(--gold-soft);
+      background: rgba(46, 204, 113, 0.12);
+      border: 1px solid rgba(46, 204, 113, 0.4);
+      color: #6ee7b7;
     }
-    .status.live { color: var(--ok); border-color: rgba(56, 193, 114, 0.45); }
-    .status.local { color: var(--warn); border-color: rgba(245, 158, 11, 0.45); }
+    .status-pill.err {
+      background: rgba(217, 70, 70, 0.15);
+      border-color: var(--danger);
+      color: #ff9c9c;
+    }
+
     .houses {
       display: grid;
-      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
-      padding: 14px 18px 0;
+      margin-bottom: 12px;
     }
-    .house {
+    .house-card {
       background: var(--panel);
-      border: 1px solid var(--gold-soft);
+      border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
     }
-    .house-pts { font-size: 20px; font-weight: 700; color: var(--gold); }
+    .house-card::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+    }
+    .h-gryf::before { background: var(--gryf); }
+    .h-huff::before { background: var(--huff); }
+    .h-rave::before { background: var(--rave); }
+    .h-slyt::before { background: var(--slyt); }
+
+    .house-info { display: flex; align-items: center; gap: 10px; }
+    .crest { width: 34px; height: 38px; flex-shrink: 0; }
+    .house-name { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .house-pts { font-size: 1.45rem; font-weight: 800; color: var(--gold); line-height: 1.1; }
+    .house-btns { display: flex; gap: 4px; }
+    .house-btns button { padding: 4px 7px; font-size: 0.75rem; }
+
     .grid {
       display: grid;
-      grid-template-columns: 1.6fr 1fr;
-      gap: 14px;
-      padding: 14px 18px 28px;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 12px;
     }
-    @media (max-width: 980px) {
-      .houses { grid-template-columns: repeat(2, 1fr); }
-      .grid { grid-template-columns: 1fr; }
-    }
+    .col { display: flex; flex-direction: column; gap: 12px; }
     .card {
       background: var(--panel);
-      border: 1px solid var(--gold-soft);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
     }
-    .card h2 {
-      margin: 0 0 10px;
-      font-size: 15px;
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
       color: var(--gold);
+      margin-bottom: 8px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .board {
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    .row input[type="text"], .row input[type="url"] { flex: 1; min-width: 180px; }
+    .board-view {
+      width: 100%;
       min-height: 290px;
-      border: 1px dashed var(--gold-soft);
+      max-height: 430px;
+      background: #0a0d12;
+      border: 1px dashed var(--border);
       border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      background: #0f1119;
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 8px;
     }
-    .board img, .board iframe { width: 100%; height: 390px; border: 0; object-fit: contain; }
+    .board-view img { max-width: 100%; max-height: 410px; border-radius: 8px; object-fit: contain; }
+    .board-view iframe { width: 100%; height: 410px; border: 0; border-radius: 8px; }
+
     .cams {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
-    @media (max-width: 720px) { .cams { grid-template-columns: 1fr; } }
     .cam-slot {
       background: var(--panel-2);
-      border: 1px solid var(--gold-soft);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
+    .cam-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .slyt-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(31, 111, 74, 0.28);
+      border: 1px solid #2da16b;
+      color: #86efac;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+    }
+    .sl-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+    }
     .cam-frame {
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: #090b10;
+      background: #090c11;
       border-radius: 8px;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
+      color: var(--muted);
+      font-size: 0.76rem;
     }
     .cam-frame iframe, .cam-frame video { width: 100%; height: 100%; border: 0; object-fit: cover; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
-    .dice-big { font-size: 30px; font-weight: 800; color: var(--gold); text-align: center; margin: 10px 0; }
-    .log { max-height: 200px; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
-    .log-item { padding: 6px 8px; border-radius: 8px; background: var(--panel-2); }
-    .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
-    .tab.active { background: var(--gold); color: #111; }
-    .hint { font-size: 12px; color: var(--muted); }
-    .yt-box {
-      background: #090b10;
-      border: 1px solid var(--gold-soft);
-      border-radius: 10px;
+
+    .yt-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090c11;
+      border-radius: 8px;
       overflow: hidden;
-      min-height: 190px;
+      margin-bottom: 8px;
+    }
+    .yt-wrap > div, .yt-wrap iframe { width: 100%; height: 100%; }
+    .sfx-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sfx-btn { font-size: 0.78rem; padding: 7px 8px; background: #1c2536; }
+
+    .dice-result {
+      text-align: center;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0d121a;
+      border: 1px solid var(--border);
+      margin: 8px 0;
+      transition: all 0.2s ease;
+    }
+    .dice-total { font-size: 2rem; font-weight: 900; color: var(--gold); }
+    .dice-meta { font-size: 0.78rem; color: var(--muted); }
+    .dice-crit {
+      border-color: #2ecc71;
+      background: rgba(46, 204, 113, 0.14);
+      box-shadow: 0 0 18px rgba(46, 204, 113, 0.25);
+    }
+    .dice-crit .dice-total { color: #6ee7b7; }
+    .dice-fail {
+      border-color: var(--danger);
+      background: rgba(217, 70, 70, 0.18);
+      box-shadow: 0 0 18px rgba(217, 70, 70, 0.3);
+      animation: shake 0.35s ease;
+    }
+    .dice-fail .dice-total { color: #ff8a8a; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .dice-log {
+      max-height: 110px;
+      overflow-y: auto;
+      font-size: 0.78rem;
+      color: var(--muted);
       display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .note-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+    .note-tabs button.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+    textarea.notes { width: 100%; min-height: 92px; resize: vertical; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
       align-items: center;
       justify-content: center;
+      z-index: 999;
+      padding: 16px;
     }
-    .yt-box iframe { width: 100%; height: 210px; border: 0; }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      max-width: 640px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 18px;
+    }
+    .modal h2 { color: var(--gold); font-size: 1.15rem; margin-bottom: 10px; }
+    .spell-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .spell {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.8rem;
+    }
+    .spell strong { color: var(--gold); display: block; margin-bottom: 2px; }
+
+    .panic-box {
+      text-align: center;
+      max-width: 460px;
+      padding: 28px;
+      border: 1px solid var(--danger);
+      background: rgba(20, 10, 12, 0.94);
+      border-radius: 16px;
+    }
+    .panic-box h1 { color: #ff8a8a; font-size: 1.6rem; margin-bottom: 8px; }
+
+    @media (max-width: 1024px) {
+      .houses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+      .cams { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">HOGWARTS ONLINE-SPIELTISCH</div>
-    <div class="sync-bar">
-      <label for="roomInput" class="hint">Raum:</label>
-      <input id="roomInput" value="hogwarts-runde-1" style="width:155px;" />
-      <button id="joinBtn" type="button">Verbinden</button>
-      <select id="roleSelect">
-        <option value="sl">SL / Host</option>
-        <option value="p1">Spieler 1</option>
-        <option value="p2">Spieler 2</option>
-      </select>
-      <span id="syncStatus" class="status local">Lokal</span>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title">HOGWARTS ONLINE-SPIELTISCH</div>
+      <div class="brand-sub">Die Uhrwerk-Schwalben · PbtA (2W6)</div>
+    </div>
+
+    <div class="top-controls">
+      <input id="roomInput" type="text" value="hogwarts-runde-1" style="width:150px" title="Raum-ID" />
+      <button id="connectBtn">Verbinden</button>
+      <button id="soundToggleBtn" title="Würfel- & SFX-Töne umschalten">Ton: AN</button>
+      <button id="spellsBtn" class="btn-gold">Spickzettel</button>
+      <button id="panicBtn" class="btn-panic">SL-Pause</button>
+      <span id="syncStatus" class="status-pill">Verbinde…</span>
     </div>
   </header>
 
-  <section class="houses" id="housesBar"></section>
+  <section class="houses">
+    <div class="house-card h-gryf">
+      <div class="house-info">
+        <svg class="crest" viewBox="0 0 64 72" aria-label="Gryffindor">
+          <path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#7f1d1d" stroke="#d4af37" stroke-width="3"/>
+          <path d="M32 18c6 0 11 5 11 11 0 5-3 9-7 11l3 10H25l3-10c-4-2-7-6-7-11 0-6 5-11 11-11z" fill="#d4af37"/>
+        </svg>
+        <div>
+          <div class="house-name">Gryffindor</div>
+          <div class="house-pts" id="pts-gryf">120</div>
+        </div>
+      </div>
+      <div class="house-btns">
+        <button onclick="addPts('gryf', -5)">-5</button>
+        <button onclick="addPts('gryf', 5)">+5</button>
+        <button onclick="addPts('gryf', 10)">+10</button>
+      </div>
+    </div>
+
+    <div class="house-card h-huff">
+      <div class="house-info">
+        <svg class="crest" viewBox="0 0 64 72" aria-label="Hufflepuff">
+          <path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#231f16" stroke="#eab308" stroke-width="3"/>
+          <ellipse cx="32" cy="36" rx="14" ry="10" fill="#eab308"/>
+          <path d="M22 33h20v4H22z" fill="#231f16"/>
+        </svg>
+        <div>
+          <div class="house-name">Hufflepuff</div>
+          <div class="house-pts" id="pts-huff">105</div>
+        </div>
+      </div>
+      <div class="house-btns">
+        <button onclick="addPts('huff', -5)">-5</button>
+        <button onclick="addPts('huff', 5)">+5</button>
+        <button onclick="addPts('huff', 10)">+10</button>
+      </div>
+    </div>
+
+    <div class="house-card h-rave">
+      <div class="house-info">
+        <svg class="crest" viewBox="0 0 64 72" aria-label="Ravenclaw">
+          <path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#172554" stroke="#93c5fd" stroke-width="3"/>
+          <path d="M18 44l14-24 14 24-14-6-14 6z" fill="#93c5fd"/>
+        </svg>
+        <div>
+          <div class="house-name">Ravenclaw</div>
+          <div class="house-pts" id="pts-rave">130</div>
+        </div>
+      </div>
+      <div class="house-btns">
+        <button onclick="addPts('rave', -5)">-5</button>
+        <button onclick="addPts('rave', 5)">+5</button>
+        <button onclick="addPts('rave', 10)">+10</button>
+      </div>
+    </div>
+
+    <div class="house-card h-slyt">
+      <div class="house-info">
+        <svg class="crest" viewBox="0 0 64 72" aria-label="Slytherin">
+          <path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#14532d" stroke="#cbd5e1" stroke-width="3"/>
+          <path d="M38 18c-8 0-14 4-14 9 0 5 6 7 10 9 4 2 6 4 6 7 0 4-5 7-12 7" fill="none" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="house-name">Slytherin</div>
+          <div class="house-pts" id="pts-slyt">115</div>
+        </div>
+      </div>
+      <div class="house-btns">
+        <button onclick="addPts('slyt', -5)">-5</button>
+        <button onclick="addPts('slyt', 5)">+5</button>
+        <button onclick="addPts('slyt', 10)">+10</button>
+      </div>
+    </div>
+  </section>
 
   <main class="grid">
-    <div>
+    <div class="col">
       <section class="card">
-        <h2>Szenen-, Bild- & PDF-Board</h2>
+        <div class="card-title">
+          <span>Szenen-, Bild- &amp; PDF-Board</span>
+          <span style="font-size:0.72rem;color:var(--muted);font-weight:400;">Für alle sichtbar über HTTPS-URLs</span>
+        </div>
         <div class="row">
-          <input id="handoutUrl" placeholder="Bild- oder PDF-URL einfügen (https://...)" style="flex:1;" />
-          <button id="setUrlBtn" type="button">Anzeigen</button>
-          <input id="fileInput" type="file" accept="image/*,application/pdf" />
+          <input id="boardUrlInput" type="url" placeholder="Bild- oder PDF-URL einfügen (https://...)" />
+          <button id="boardShowBtn" class="btn-gold">Anzeigen</button>
+          <input id="fileInput" type="file" accept="image/*,.pdf" style="max-width:210px;" />
         </div>
-        <div class="board" id="board">
-          <span class="hint">Noch kein Handout aktiv – URL eintragen oder Datei wählen.</span>
-        </div>
+        <div id="boardView" class="board-view">Noch kein Handout aktiv – URL eintragen oder Datei wählen.</div>
       </section>
 
       <section class="card">
-        <h2>Kamera-Slots (3 Spieler / VDO.Ninja / Lokal)</h2>
-        <div class="cams" id="camsGrid"></div>
-        <div class="hint" style="margin-top:8px;">Für Live-Kameras mit Freunden eine VDO.Ninja-View-URL eintragen oder „Eigene Cam“ starten.</div>
-      </section>
+        <div class="card-title">Kamera-Slots (VDO.Ninja / Lokal)</div>
+        <div class="cams">
+          <div class="cam-slot">
+            <div class="cam-head">
+              <span>Spielleiter</span>
+              <span class="sl-badge">SL / Host</span>
+            </div>
+            <div class="cam-frame" id="camFrame0">SL-Slot leer</div>
+            <input id="camUrl0" type="url" placeholder="VDO.Ninja URL (https://...)" />
+            <div class="row" style="margin:0;">
+              <button onclick="setCamUrl(0)" style="flex:1">Setzen</button>
+              <button onclick="startLocalCam(0)" style="flex:1">Eigene Cam</button>
+            </div>
+          </div>
 
-      <section class="card">
-        <h2>Mysterien & Bedrohungen</h2>
-        <div class="row">
-          <input id="mysteryInput" placeholder="Neue Frage / Bedrohung…" style="flex:1;" />
-          <button id="addMysteryBtn" type="button">+</button>
+          <div class="cam-slot">
+            <div class="cam-head">
+              <span>Spieler 1</span>
+              <span class="slyt-badge">
+                <svg width="12" height="14" viewBox="0 0 64 72"><path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#14532d" stroke="#cbd5e1" stroke-width="4"/><path d="M38 18c-8 0-14 4-14 9 0 5 6 7 10 9 4 2 6 4 6 7 0 4-5 7-12 7" fill="none" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/></svg>
+                Slytherin
+              </span>
+            </div>
+            <div class="cam-frame" id="camFrame1">Slot 1 leer</div>
+            <input id="camUrl1" type="url" placeholder="VDO.Ninja URL (https://...)" />
+            <div class="row" style="margin:0;">
+              <button onclick="setCamUrl(1)" style="flex:1">Setzen</button>
+              <button onclick="startLocalCam(1)" style="flex:1">Eigene Cam</button>
+            </div>
+          </div>
+
+          <div class="cam-slot">
+            <div class="cam-head">
+              <span>Spieler 2</span>
+              <span class="slyt-badge">
+                <svg width="12" height="14" viewBox="0 0 64 72"><path d="M6 6h52v30c0 18-26 30-26 30S6 54 6 36V6z" fill="#14532d" stroke="#cbd5e1" stroke-width="4"/><path d="M38 18c-8 0-14 4-14 9 0 5 6 7 10 9 4 2 6 4 6 7 0 4-5 7-12 7" fill="none" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/></svg>
+                Slytherin
+              </span>
+            </div>
+            <div class="cam-frame" id="camFrame2">Slot 2 leer</div>
+            <input id="camUrl2" type="url" placeholder="VDO.Ninja URL (https://...)" />
+            <div class="row" style="margin:0;">
+              <button onclick="setCamUrl(2)" style="flex:1">Setzen</button>
+              <button onclick="startLocalCam(2)" style="flex:1">Eigene Cam</button>
+            </div>
+          </div>
         </div>
-        <div class="log" id="mysteryList"></div>
       </section>
     </div>
 
-    <div>
+    <div class="col">
       <section class="card">
-        <h2>YouTube Ambiente-Player</h2>
-        <div class="row">
-          <input id="ytInput" placeholder="YouTube-Link oder Video-ID (z. B. dQw4w9WgXcQ)" style="flex:1;" />
-          <button id="ytLoadBtn" type="button">Laden</button>
+        <div class="card-title">
+          <span>YouTube Ambiente (Live-Sync)</span>
+          <a id="ytOpenLink" href="https://youtube.com" target="_blank" style="font-size:0.74rem;color:#93c5fd;text-decoration:none;">Auf YouTube öffnen ↗</a>
         </div>
         <div class="row">
-          <button id="ytSyncBtn" type="button">An Raum senden</button>
-          <a id="ytExtLink" href="#" target="_blank" rel="noopener noreferrer" class="hint" style="margin-left:auto;">Auf YouTube öffnen ↗</a>
+          <input id="ytInput" type="text" placeholder="YouTube-Link oder Video-ID" />
+          <button id="ytLoadBtn" class="btn-gold">An Raum senden</button>
         </div>
-        <div class="yt-box" id="ytBox">
-          <span class="hint">Kein Track geladen.</span>
+        <div class="yt-wrap"><div id="ytPlayer"></div></div>
+        <div class="row" style="margin-bottom:4px;">
+          <button id="ytPlayBtn">▶ Play (alle)</button>
+          <button id="ytPauseBtn">⏸ Pause (alle)</button>
+          <button id="ytSyncNowBtn" class="btn-gold" style="display:none;">Jetzt synchronisieren</button>
+        </div>
+
+        <div class="sfx-grid">
+          <button class="sfx-btn" onclick="triggerSfx('door')">🚪 Türknarren</button>
+          <button class="sfx-btn" onclick="triggerSfx('thunder')">⚡ Donner</button>
+          <button class="sfx-btn" onclick="triggerSfx('fire')">🔥 Kamin-Knacken</button>
+          <button class="sfx-btn" onclick="triggerSfx('owl')">🦉 Eulenruf</button>
         </div>
       </section>
 
       <section class="card">
-        <h2>2W6 Würfel-Altar</h2>
+        <div class="card-title">
+          <span>2W6 Würfel-Altar</span>
+          <button onclick="clearDiceLog()" style="font-size:0.72rem;padding:3px 7px;">Leeren</button>
+        </div>
         <div class="row">
-          <input id="rollerName" placeholder="Wer würfelt?" value="Spielleiter" style="flex:1;" />
-          <select id="bonusSelect">
+          <input id="diceWho" type="text" value="Spielleiter" placeholder="Name" />
+          <select id="diceMod">
+            <option value="-2">-2</option>
             <option value="-1">-1</option>
-            <option value="0" selected>0</option>
+            <option value="0" selected>+0</option>
             <option value="1">+1</option>
             <option value="2">+2</option>
             <option value="3">+3</option>
           </select>
-          <button id="rollBtn" type="button">2W6 Würfeln</button>
+          <button id="rollBtn" class="btn-gold">2W6 Würfeln</button>
         </div>
-        <div class="dice-big" id="diceResult">–</div>
-        <div class="log" id="diceLog"></div>
+        <div id="diceResultBox" class="dice-result">
+          <div class="dice-total" id="diceTotal">–</div>
+          <div class="dice-meta" id="diceMeta">Bereit zum Würfeln</div>
+        </div>
+        <div class="dice-log" id="diceLog"></div>
       </section>
 
       <section class="card">
-        <h2>Notizblöcke (Gerätelokal)</h2>
-        <div class="tabs">
-          <button class="tab active" data-note="sl" type="button">SL-Geheim</button>
-          <button class="tab" data-note="p1" type="button">Spieler 1</button>
-          <button class="tab" data-note="p2" type="button">Spieler 2</button>
+        <div class="card-title">
+          <span>Notizblöcke (Gerätelokal)</span>
+          <span style="font-size:0.7rem;color:var(--muted);font-weight:400;">Wird nicht synchronisiert</span>
         </div>
-        <textarea id="noteArea" rows="5" style="width:100%;" placeholder="Notizen…"></textarea>
-        <div class="hint">Notizen bleiben lokal im Browser (nicht über Firebase synchronisiert).</div>
+        <div class="note-tabs">
+          <button class="active" onclick="switchNote('sl', this)">SL-Geheim</button>
+          <button onclick="switchNote('p1', this)">Spieler 1</button>
+          <button onclick="switchNote('p2', this)">Spieler 2</button>
+        </div>
+        <textarea id="notesArea" class="notes" placeholder="Geheime Notizen…"></textarea>
       </section>
     </div>
   </main>
 
+  <div id="spellsOverlay" class="overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>Zauber- &amp; 2W6-Spickzettel</h2>
+        <button onclick="document.getElementById('spellsOverlay').classList.remove('open')">Schließen</button>
+      </div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:8px;">
+        <strong>2W6-Regel:</strong> <strong>10+</strong> Voller Erfolg · <strong>7–9</strong> Erfolg mit Preis/Nebenwirkung · <strong>6–</strong> Patzer / SL-Zug
+      </p>
+      <div class="spell-grid">
+        <div class="spell"><strong>Lumos / Nox</strong>Licht an der Zauberstabspitze entzünden oder löschen.</div>
+        <div class="spell"><strong>Alohomora</strong>Einfache Schlösser und Türen öffnen (manche sind magisch gesichert).</div>
+        <div class="spell"><strong>Revelio</strong>Verborgene Spuren, Tinte oder Magie kurz sichtbar machen.</div>
+        <div class="spell"><strong>Reparo</strong>Zerbrochene Gegenstände (z. B. Messingfedern/Gläser) flicken.</div>
+        <div class="spell"><strong>Wingardium Leviosa</strong>Kleine bis mittlere Objekte schweben lassen.</div>
+        <div class="spell"><strong>Accio</strong>Einen bekannten Gegenstand zu sich heranziehen.</div>
+        <div class="spell"><strong>Expelliarmus</strong>Gegner entwaffnen oder Zauberstab wegschlagen.</div>
+        <div class="spell"><strong>Stupor / Protego</strong>Betäuben oder einen kurzen magischen Schild aufbauen.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panicOverlay" class="overlay">
+    <div class="panic-box">
+      <h1>⏸ Stille / SL-Pause</h1>
+      <p style="color:#fecaca;font-size:0.9rem;margin-bottom:16px;">
+        Der Spieltisch ist kurz angehalten. Sobald der Spielleiter fortfährt, geht es hier weiter.
+      </p>
+      <button onclick="togglePanic(false)" class="btn-panic">Pause beenden</button>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    const DB_BASE = "https://hogwartspnp-ce828-default-rtdb.europe-west1.firebasedatabase.app";
-    const HOUSES = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
-
-    let currentRoom = "hogwarts-runde-1";
-    let pollTimer = null;
-    let currentNoteTab = "sl";
-    let latestHouses = { Gryffindor: 120, Hufflepuff: 105, Ravenclaw: 130, Slytherin: 115 };
-    let currentYtId = "";
-    const camUrls = ["", "", ""];
+    const DB_BASE = "https://hogwartspnp-ce828-default-rtdb.europe-west1.firebasedatabase.app/rooms";
+    let roomId = "hogwarts-runde-1";
+    let soundOn = true;
+    let currentNote = "sl";
+    let ytPlayer = null;
+    let ytReady = false;
     let lastBoardTs = 0;
-    let lastYtTs = 0;
+    let lastDiceTs = 0;
+    let lastSfxTs = 0;
+    let lastYtUpdatedAt = 0;
+    let localPanic = false;
 
-    const statusEl = document.getElementById("syncStatus");
-    const roomInput = document.getElementById("roomInput");
-    const roleSelect = document.getElementById("roleSelect");
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function ensureAudio() { if (audioCtx.state === "suspended") audioCtx.resume(); }
 
-    function roomUrl(path) {
-      return `${DB_BASE}/rooms/${currentRoom}/${path}.json`;
+    function setStatus(text, isErr = false) {
+      const el = document.getElementById("syncStatus");
+      el.textContent = text;
+      el.classList.toggle("err", isErr);
     }
 
-    async function dbGet(path) {
-      const res = await fetch(roomUrl(path), { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    async function dbGet() {
+      const res = await fetch(`${DB_BASE}/${encodeURIComponent(roomId)}.json`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }
-
-    async function dbPatch(path, data) {
-      const res = await fetch(roomUrl(path), {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    }
-
     async function dbPut(path, data) {
-      const res = await fetch(roomUrl(path), {
+      const res = await fetch(`${DB_BASE}/${encodeURIComponent(roomId)}/${path}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
     }
 
-    async function dbPost(path, data) {
-      const res = await fetch(roomUrl(path), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    }
-
-    function extractYouTubeId(raw) {
-      const s = (raw || "").trim();
-      if (!s) return "";
-      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
-      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
-      return m ? m[1] : "";
-    }
-
-    function renderYouTube(videoId) {
-      currentYtId = videoId;
-      const box = document.getElementById("ytBox");
-      const link = document.getElementById("ytExtLink");
-      if (!videoId) {
-        box.innerHTML = `<span class="hint">Kein Track geladen.</span>`;
-        link.href = "#";
-        return;
+    const ptsState = { gryf: 120, huff: 105, rave: 130, slyt: 115 };
+    function renderPoints() {
+      for (const k of Object.keys(ptsState)) {
+        document.getElementById(`pts-${k}`).textContent = ptsState[k];
       }
-      link.href = `https://www.youtube.com/watch?v=${videoId}`;
-      box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" allow="autoplay; encrypted-media" allowfullscreen title="YouTube Ambiente"></iframe>`;
     }
-
-    function renderCams() {
-      const grid = document.getElementById("camsGrid");
-      grid.innerHTML = "";
-      [0, 1, 2].forEach((idx) => {
-        const slot = document.createElement("div");
-        slot.className = "cam-slot";
-        const frame = document.createElement("div");
-        frame.className = "cam-frame";
-        if (camUrls[idx]) {
-          frame.innerHTML = `<iframe src="${camUrls[idx]}" allow="camera; microphone; autoplay" allowfullscreen title="Kamera ${idx + 1}"></iframe>`;
-        } else {
-          frame.innerHTML = `<span class="hint">Slot ${idx + 1} leer</span>`;
-        }
-        const inp = document.createElement("input");
-        inp.placeholder = `Kamera ${idx + 1} URL (https://...)`;
-        inp.value = camUrls[idx];
-
-        const row = document.createElement("div");
-        row.className = "row";
-        row.style.margin = "0";
-
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "button";
-        saveBtn.textContent = "Setzen";
-        saveBtn.onclick = async () => {
-          camUrls[idx] = inp.value.trim();
-          renderCams();
-          try { await dbPatch("cams", { [idx]: camUrls[idx] }); } catch {}
-        };
-
-        const localBtn = document.createElement("button");
-        localBtn.type = "button";
-        localBtn.textContent = "Eigene Cam";
-        localBtn.onclick = async () => {
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-            frame.innerHTML = "";
-            const vid = document.createElement("video");
-            vid.autoplay = true;
-            vid.playsInline = true;
-            vid.muted = true;
-            vid.srcObject = stream;
-            frame.appendChild(vid);
-          } catch {
-            frame.innerHTML = `<span class="hint">Cam blockiert</span>`;
-          }
-        };
-
-        row.append(saveBtn, localBtn);
-        slot.append(frame, inp, row);
-        grid.appendChild(slot);
-      });
-    }
-
-    function renderHouses() {
-      const bar = document.getElementById("housesBar");
-      bar.innerHTML = "";
-      HOUSES.forEach((h) => {
-        const div = document.createElement("div");
-        div.className = "house";
-        div.innerHTML = `
-          <div>
-            <div style="font-size:12px;color:var(--muted)">${h}</div>
-            <div class="house-pts">${latestHouses[h] ?? 0}</div>
-          </div>
-          <div style="display:flex;gap:4px;">
-            <button type="button" data-h="${h}" data-d="-5">-5</button>
-            <button type="button" data-h="${h}" data-d="5">+5</button>
-            <button type="button" data-h="${h}" data-d="10">+10</button>
-          </div>`;
-        bar.appendChild(div);
-      });
-      bar.querySelectorAll("button").forEach((btn) => {
-        btn.onclick = async () => {
-          const h = btn.dataset.h;
-          const next = (latestHouses[h] ?? 0) + Number(btn.dataset.d);
-          latestHouses[h] = next;
-          renderHouses();
-          try { await dbPatch("houses", { [h]: next }); } catch {}
-        };
-      });
+    async function addPts(house, delta) {
+      ptsState[house] = (ptsState[house] || 0) + delta;
+      renderPoints();
+      await dbPut(`houses/${house}`, ptsState[house]).catch(() => {});
     }
 
     function renderBoard(url, type) {
-      const board = document.getElementById("board");
+      const box = document.getElementById("boardView");
       if (!url) {
-        board.innerHTML = `<span class="hint">Noch kein Handout aktiv.</span>`;
+        box.textContent = "Noch kein Handout aktiv – URL eintragen oder Datei wählen.";
         return;
       }
-      if (type === "pdf" || url.toLowerCase().includes(".pdf")) {
-        board.innerHTML = `<iframe src="${url}" title="PDF Handout"></iframe>`;
+      if (type === "pdf" || /\.pdf(\?|$)/i.test(url)) {
+        box.innerHTML = `<iframe src="${url}"></iframe>`;
       } else {
-        board.innerHTML = `<img src="${url}" alt="Handout" />`;
+        box.innerHTML = `<img src="${url}" alt="Handout" />`;
       }
     }
-
-    function renderDice(diceObj) {
-      const log = document.getElementById("diceLog");
-      log.innerHTML = "";
-      if (!diceObj) return;
-      Object.values(diceObj).reverse().slice(0, 30).forEach((it) => {
-        const d = document.createElement("div");
-        d.className = "log-item";
-        d.textContent = `${it.who}: ${it.d1}+${it.d2}${it.bonus >= 0 ? "+" + it.bonus : it.bonus} = ${it.total}`;
-        log.appendChild(d);
-      });
-    }
-
-    function renderMysteries(mystObj) {
-      const list = document.getElementById("mysteryList");
-      list.innerHTML = "";
-      if (!mystObj) return;
-      Object.entries(mystObj).reverse().forEach(([id, item]) => {
-        const d = document.createElement("div");
-        d.className = "log-item";
-        d.style.display = "flex";
-        d.style.justifyContent = "space-between";
-        d.style.alignItems = "center";
-        const txt = document.createElement("span");
-        txt.textContent = (item.done ? "✓ " : "• ") + item.text;
-        if (item.done) txt.style.opacity = "0.6";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.checked = !!item.done;
-        cb.onchange = async () => {
-          try { await dbPatch(`mysteries/${id}`, { done: cb.checked }); } catch {}
-        };
-        d.append(txt, cb);
-        list.appendChild(d);
-      });
-    }
-
-    async function syncOnce() {
-      try {
-        const data = await dbGet("");
-        statusEl.textContent = `Live: ${currentRoom}`;
-        statusEl.className = "status live";
-
-        if (!data) {
-          await dbPut("houses", latestHouses);
-          return;
-        }
-        if (data.houses) {
-          latestHouses = { ...latestHouses, ...data.houses };
-          renderHouses();
-        }
-        if (data.board && data.board.ts && data.board.ts !== lastBoardTs) {
-          lastBoardTs = data.board.ts;
-          renderBoard(data.board.url, data.board.type);
-        }
-        if (data.cams) {
-          const activeEl = document.activeElement;
-          let changed = false;
-          [0, 1, 2].forEach((i) => {
-            if (typeof data.cams[i] === "string" && data.cams[i] !== camUrls[i]) {
-              camUrls[i] = data.cams[i];
-              changed = true;
-            }
-          });
-          if (changed && !(activeEl && activeEl.closest && activeEl.closest(".cam-slot"))) {
-            renderCams();
-          }
-        }
-        if (data.youtube && data.youtube.videoId && data.youtube.ts !== lastYtTs) {
-          lastYtTs = data.youtube.ts;
-          renderYouTube(data.youtube.videoId);
-        }
-        renderDice(data.dice);
-        renderMysteries(data.mysteries);
-      } catch (err) {
-        statusEl.textContent = "Sync-Fehler (Rules/URL)";
-        statusEl.className = "status local";
-      }
-    }
-
-    function connectRoom(room) {
-      currentRoom = (room || "hogwarts-runde-1").trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
-      roomInput.value = currentRoom;
-      lastBoardTs = 0;
-      lastYtTs = 0;
-      if (pollTimer) clearInterval(pollTimer);
-      syncOnce();
-      pollTimer = setInterval(syncOnce, 2500);
-    }
-
-    document.getElementById("joinBtn").onclick = () => connectRoom(roomInput.value);
-
-    document.getElementById("setUrlBtn").onclick = async () => {
-      const url = document.getElementById("handoutUrl").value.trim();
+    document.getElementById("boardShowBtn").onclick = async () => {
+      const url = document.getElementById("boardUrlInput").value.trim();
       if (!url) return;
-      const type = url.toLowerCase().includes(".pdf") ? "pdf" : "img";
+      const type = /\.pdf(\?|$)/i.test(url) ? "pdf" : "img";
       const ts = Date.now();
       lastBoardTs = ts;
       renderBoard(url, type);
-      try { await dbPut("board", { url, type, ts }); } catch {}
+      await dbPut("board", { url, type, ts }).catch(() => {});
     };
-
     document.getElementById("fileInput").onchange = (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      renderBoard(URL.createObjectURL(f), f.type.includes("pdf") ? "pdf" : "img");
-    };
-
-    document.getElementById("ytLoadBtn").onclick = () => {
-      const id = extractYouTubeId(document.getElementById("ytInput").value);
-      if (id) renderYouTube(id);
-    };
-
-    document.getElementById("ytSyncBtn").onclick = async () => {
-      const id = extractYouTubeId(document.getElementById("ytInput").value) || currentYtId;
-      if (!id) return;
-      const ts = Date.now();
-      lastYtTs = ts;
-      renderYouTube(id);
-      try { await dbPut("youtube", { videoId: id, ts }); } catch {}
-    };
-
-    document.getElementById("rollBtn").onclick = async () => {
-      const d1 = Math.floor(Math.random() * 6) + 1;
-      const d2 = Math.floor(Math.random() * 6) + 1;
-      const bonus = Number(document.getElementById("bonusSelect").value);
-      const total = d1 + d2 + bonus;
-      const who = document.getElementById("rollerName").value.trim() || roleSelect.value;
-      document.getElementById("diceResult").textContent = `${total} (${d1} + ${d2}${bonus >= 0 ? " + " + bonus : " - " + Math.abs(bonus)})`;
-      try {
-        await dbPost("dice", { who, d1, d2, bonus, total, ts: Date.now() });
-        await syncOnce();
-      } catch {}
-    };
-
-    document.getElementById("addMysteryBtn").onclick = async () => {
-      const inp = document.getElementById("mysteryInput");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      try {
-        await dbPost("mysteries", { text, done: false, ts: Date.now() });
-        await syncOnce();
-      } catch {}
-    };
-
-    const noteArea = document.getElementById("noteArea");
-    function loadNoteTab(tab) {
-      currentNoteTab = tab;
-      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.note === tab));
-      noteArea.value = localStorage.getItem(`hogwarts_note_${tab}`) || "";
-    }
-    document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => loadNoteTab(b.dataset.note)));
-    noteArea.oninput = () => localStorage.setItem(`hogwarts_note_${currentNoteTab}`, noteArea.value);
-
-    // UI immer zuerst vollständig aufbauen
-    renderHouses();
-    renderCams();
-    loadNoteTab("sl");
-    connectRoom(currentRoom);
-  </script>
-</body>
-</html>
+      if (f.type.includes("pdf")) {
+        renderBoard(URL.createObjectURL(f), "pdf");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1200;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas
